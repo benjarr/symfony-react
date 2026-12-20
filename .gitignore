@@ -31,3 +31,6 @@
 
 # Generated Symfony configuration reference
 /config/reference.php
+
+# JWT keys (never commit private keys)
+/config/jwt/
