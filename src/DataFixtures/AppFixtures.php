@@ -8,22 +8,18 @@ use App\Entity\User;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Persistence\ObjectManager;
 use Faker\Factory;
-use Symfony\Component\Security\Core\Encoder\UserPasswordEncoderInterface;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class AppFixtures extends Fixture
 {
-    /**
-     * L'encodeur de mots de passe
-     * @var UserPasswordEncoderInterface
-     */
-    private $encoder;
+    private UserPasswordHasherInterface $passwordHasher;
 
-    public function __construct(UserPasswordEncoderInterface $encoder)
+    public function __construct(UserPasswordHasherInterface $passwordHasher)
     {
-        $this->encoder = $encoder;
+        $this->passwordHasher = $passwordHasher;
     }
 
-    public function load(ObjectManager $manager)
+    public function load(ObjectManager $manager): void
     {
         $faker = Factory::create('fr_FR');
 
@@ -32,7 +28,7 @@ class AppFixtures extends Fixture
 
             $chrono = 1;
 
-            $hash = $this->encoder->encodePassword($user, "password");
+            $hash = $this->passwordHasher->hashPassword($user, "password");
 
             $user->setFirstName($faker->firstName())
                  ->setLastName($faker->lastName)
@@ -55,7 +51,7 @@ class AppFixtures extends Fixture
                     $invoice = new Invoice();
                     $invoice->setAmount($faker->randomFloat(2, 250, 5000))
                             ->setSentAt($faker->dateTimeBetween('-6 months'))
-                            ->setStatus($faker->randomElement(['SENT', 'PAID', 'CANCELED']))
+                            ->setStatus($faker->randomElement(['SENT', 'PAID', 'CANCELLED']))
                             ->setCustomer($customer)
                             ->setChrono($chrono);
     

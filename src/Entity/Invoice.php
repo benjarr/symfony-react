@@ -2,96 +2,102 @@
 
 namespace App\Entity;
 
-use App\Entity\User;
-use Doctrine\ORM\Mapping as ORM;
+use ApiPlatform\Doctrine\Orm\Filter\OrderFilter;
+use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Metadata\ApiResource;
+use ApiPlatform\Metadata\Get;
+use ApiPlatform\Metadata\GetCollection;
+use ApiPlatform\Metadata\Put;
+use ApiPlatform\Metadata\Delete;
+use ApiPlatform\Metadata\Post;
+use App\Controller\InvoiceIncrementationController;
 use App\Repository\InvoiceRepository;
-use ApiPlatform\Core\Annotation\ApiFilter;
-use ApiPlatform\Core\Annotation\ApiResource;
-use Symfony\Component\Serializer\Annotation\Groups;
-use ApiPlatform\Core\Bridge\Doctrine\Orm\Filter\OrderFilter;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
+use ApiPlatform\Metadata\Link;
 
-/**
- * @ORM\Entity(repositoryClass=InvoiceRepository::class)
- * @ApiResource(
- *     subresourceOperations={
- *         "api_customers_invoices_get_subresource"={
- *             "normalization_context"={"groups"={"invoices_subresource"}}
- *         }
- *     },
- *     itemOperations={
- *         "GET",
- *         "PUT",
- *         "DELETE",
- *         "increment"={
- *             "method"="post",
- *             "path"="/invoices/{id}/increment",
- *             "controller"="App\Controller\InvoiceIncrementationController",
- *             "swagger_context"={
- *                 "summary"="Incrémente une facture",
- *                 "description"="Incrémente le chrono d'une facture donnée"
- *             }
- *         }
- *     },
- *     attributes={
- *         "pagination_enabled"=true,
- *         "pagination_items_per_page"=20,
- *         "order": {"amount":"desc"}
- *     },
- *     normalizationContext={"groups"={"invoices_read"}},
- *     denormalizationContext={"disable_type_enforcement"=true}
- * )
- * @ApiFilter(OrderFilter::class, properties={"amount", "sentAt"})
- */
+#[ORM\Entity(repositoryClass: InvoiceRepository::class)]
+#[ApiResource(
+    operations: [
+        new GetCollection(),
+        new GetCollection(
+            uriTemplate: '/customers/{id}/invoices',
+            uriVariables: [
+                'id' => new Link(
+                    fromClass: Customer::class,
+                    toProperty: 'customer'
+                ),
+            ],
+            normalizationContext: ['groups' => ['invoices_subresource']],
+            name: 'customer_invoices'
+        ),
+        new Get(),
+        new Post(),
+        new Put(),
+        new Delete(),
+        new Post(
+            uriTemplate: '/invoices/{id}/increment',
+            controller: InvoiceIncrementationController::class,
+            name: 'increment',
+            read: true,
+            deserialize: false,
+            openapi: new \ApiPlatform\OpenApi\Model\Operation(
+                summary: 'Incrémente une facture',
+                description: 'Incrémente le chrono d’une facture donnée'
+            )
+        ),
+    ],
+    normalizationContext: ['groups' => ['invoices_read']],
+    denormalizationContext: ['disable_type_enforcement' => true],
+    order: ['amount' => 'DESC'],
+    paginationEnabled: true,
+    paginationItemsPerPage: 20
+)]
+#[ApiFilter(
+    OrderFilter::class,
+    properties: ['amount', 'sentAt']
+)]
 class Invoice
 {
-    /**
-     * @ORM\Id
-     * @ORM\GeneratedValue
-     * @ORM\Column(type="integer")
-     * @Groups({"invoices_read", "customers_read", "invoices_subresource"})
-     */
-    private $id;
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    #[Groups(['invoices_read', 'customers_read', 'invoices_subresource'])]
+    private ?int $id = null;
 
-    /**
-     * @ORM\Column(type="float")
-     * @Groups({"invoices_read", "customers_read", "invoices_subresource"})
-     * @Assert\NotBlank(message="Le montant de la facture est obligatoire !")
-     * @Assert\Type(type="numeric", message="Le montant de la facture doit être un numérique !")
-     */
-    private $amount;
+    #[ORM\Column(type: 'float')]
+    #[Groups(['invoices_read', 'customers_read', 'invoices_subresource'])]
+    #[Assert\NotBlank(message: 'Le montant de la facture est obligatoire !')]
+    #[Assert\Type(type: 'numeric', message: 'Le montant de la facture doit être un numérique !')]
+    private ?float $amount = null;
 
-    /**
-     * @ORM\Column(type="datetime")
-     * @Groups({"invoices_read", "customers_read", "invoices_subresource"})
-     * @Assert\DateTime(message="La date doit être au format YYYY-MM-DD")
-     * @Assert\NotBlank(message="La date d'envoi doit être renseignée")
-     */
-    private $sentAt;
+    #[ORM\Column(type: 'datetime')]
+    #[Groups(['invoices_read', 'customers_read', 'invoices_subresource'])]
+    #[Assert\DateTime(message: 'La date doit être au format YYYY-MM-DD')]
+    #[Assert\NotBlank(message: "La date d'envoi doit être renseignée")]
+    private ?\DateTimeInterface $sentAt = null;
 
-    /**
-     * @ORM\Column(type="string", length=255)
-     * @Groups({"invoices_read", "customers_read", "invoices_subresource"})
-     * @Assert\NotBlank(message="Le statut de la facture est obligatoire")
-     * @Assert\Choice(choices={"SENT", "PAID", "CANCELLED"}, message="Le statut doit être SENT, PAID ou CANCELLED")
-     */
-    private $status;
+    #[ORM\Column(length: 255)]
+    #[Groups(['invoices_read', 'customers_read', 'invoices_subresource'])]
+    #[Assert\NotBlank(message: 'Le statut de la facture est obligatoire')]
+    #[Assert\Choice(
+        choices: ['SENT', 'PAID', 'CANCELLED'],
+        message: 'Le statut doit être SENT, PAID ou CANCELLED'
+    )]
+    private ?string $status = null;
 
-    /**
-     * @ORM\ManyToOne(targetEntity=Customer::class, inversedBy="invoices")
-     * @ORM\JoinColumn(nullable=false)
-     * @Groups({"invoices_read"})
-     * @Assert\NotBlank(message="Le client de la facture doit être renseigné")
-     */
-    private $customer;
+    #[ORM\ManyToOne(targetEntity: Customer::class, inversedBy: 'invoices')]
+    #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['invoices_read'])]
+    #[Assert\NotBlank(message: 'Le client de la facture doit être renseigné')]
+    private ?Customer $customer = null;
 
-    /**
-     * @ORM\Column(type="integer")
-     * @Groups({"invoices_read", "customers_read", "invoices_subresource"})
-     * @Assert\NotBlank(message="Il faut absolument un chrono pour la facture")
-     * @Assert\Type(type="integer", message="Le chrono doit être en nombre !")
-     */
-    private $chrono;
+    #[ORM\Column(type: 'integer')]
+    #[Groups(['invoices_read', 'customers_read', 'invoices_subresource'])]
+    #[Assert\NotBlank(message: 'Il faut absolument un chrono pour la facture')]
+    #[Assert\Type(type: 'integer', message: 'Le chrono doit être en nombre !')]
+    private ?int $chrono = null;
 
     public function getId(): ?int
     {
@@ -103,7 +109,7 @@ class Invoice
         return $this->amount;
     }
 
-    public function setAmount($amount): self
+    public function setAmount(float $amount): self
     {
         $this->amount = $amount;
 
@@ -115,7 +121,7 @@ class Invoice
         return $this->sentAt;
     }
 
-    public function setSentAt($sentAt): self
+    public function setSentAt(\DateTimeInterface $sentAt): self
     {
         $this->sentAt = $sentAt;
 
@@ -151,20 +157,16 @@ class Invoice
         return $this->chrono;
     }
 
-    public function setChrono($chrono): self
+    public function setChrono(int $chrono): self
     {
         $this->chrono = $chrono;
 
         return $this;
     }
-    
-    /**
-     * Permet de récupérer le User à qui appartient finalement la facture
-     * @Groups({"invoices_read", "invoices_subresource"})
-     * @return User
-     */
-    public function getUser(): User
+
+    #[Groups(['invoices_read', 'invoices_subresource'])]
+    public function getUser(): ?User
     {
-        return $this->customer->getUser();
+        return $this->customer?->getUser();
     }
 }

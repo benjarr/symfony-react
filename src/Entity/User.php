@@ -2,73 +2,70 @@
 
 namespace App\Entity;
 
-use Doctrine\ORM\Mapping as ORM;
+use ApiPlatform\Metadata\ApiResource;
 use App\Repository\UserRepository;
-use Doctrine\Common\Collections\Collection;
-use ApiPlatform\Core\Annotation\ApiResource;
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
+use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
-use Symfony\Component\Serializer\Annotation\Groups;
 use Symfony\Component\Security\Core\User\UserInterface;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
+use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ORM\Entity(repositoryClass=UserRepository::class)
- * @ApiResource(
- *     normalizationContext={"groups"={"users_read"}}
- * )
- * @UniqueEntity("email", message="Un utilisateur ayant cette adresse email existe déjà")
- */
-class User implements UserInterface
+#[ORM\Entity(repositoryClass: UserRepository::class)]
+#[ApiResource(
+    normalizationContext: ['groups' => ['users_read']]
+)]
+#[UniqueEntity(
+    fields: ['email'],
+    message: 'Un utilisateur ayant cette adresse email existe déjà'
+)]
+class User implements UserInterface, PasswordAuthenticatedUserInterface
 {
-    /**
-     * @ORM\Id
-     * @ORM\GeneratedValue
-     * @ORM\Column(type="integer")
-     * @Groups({"customers_read", "invoices_read", "invoices_subresource", "users_read"})
-     */
-    private $id;
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    private ?int $id = null;
 
-    /**
-     * @ORM\Column(type="string", length=180, unique=true)
-     * @Groups({"customers_read", "invoices_read", "invoices_subresource", "users_read"})
-     * @Assert\NotBlank(message="L'email doit être renseigné !")
-     * @Assert\Email(message="L'adresse email doit avoir un format valide !")
-     */
-    private $email;
+    #[ORM\Column(length: 180, unique: true)]
+    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Assert\NotBlank(message: "L'email doit être renseigné !")]
+    #[Assert\Email(message: "L'adresse email doit avoir un format valide !")]
+    private ?string $email = null;
 
-    /**
-     * @ORM\Column(type="json")
-     */
+    #[ORM\Column(type: 'json')]
     private $roles = [];
 
-    /**
-     * @var string The hashed password
-     * @ORM\Column(type="string")
-     * @Assert\NotBlank(message="Le mot de passe est obligatoire")
-     */
-    private $password;
+    #[ORM\Column(length: 255)]
+    #[Assert\NotBlank(message: 'Le mot de passe est obligatoire')]
+    private ?string $password = null;
 
-    /**
-     * @ORM\Column(type="string", length=255)
-     * @Groups({"customers_read", "invoices_read", "invoices_subresource", "users_read"})
-     * @Assert\NotBlank(message="Le prénom est obligatoire")
-     * @Assert\Length(min=3, minMessage="Le prénom doit faire entre 3 et 255 caractères", max=255, maxMessage="Le prénom doit faire entre 3 et 255 caractères")
-     */
-    private $firstName;
+    #[ORM\Column(length: 255)]
+    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Assert\NotBlank(message: 'Le prénom est obligatoire')]
+    #[Assert\Length(
+        min: 3,
+        minMessage: 'Le prénom doit faire entre 3 et 255 caractères',
+        max: 255,
+        maxMessage: 'Le prénom doit faire entre 3 et 255 caractères'
+    )]
+    private ?string $firstName = null;
 
-    /**
-     * @ORM\Column(type="string", length=255)
-     * @Groups({"customers_read", "invoices_read", "invoices_subresource", "users_read"})
-     * @Assert\NotBlank(message="Le nom de famille est obligatoire")
-     * @Assert\Length(min=3, minMessage="Le nom de famille doit faire entre 3 et 255 caractères", max=255, maxMessage="Le nom de famille doit faire entre 3 et 255 caractères")
-     */
-    private $lastName;
+    #[ORM\Column(length: 255)]
+    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Assert\NotBlank(message: 'Le nom de famille est obligatoire')]
+    #[Assert\Length(
+        min: 3,
+        minMessage: 'Le nom de famille doit faire entre 3 et 255 caractères',
+        max: 255,
+        maxMessage: 'Le nom de famille doit faire entre 3 et 255 caractères'
+    )]
+    private ?string $lastName = null;
 
-    /**
-     * @ORM\OneToMany(targetEntity=Customer::class, mappedBy="user")
-     */
-    private $customers;
+    #[ORM\OneToMany(targetEntity: Customer::class, mappedBy: 'user')]
+    private Collection $customers;
 
     public function __construct()
     {
@@ -92,23 +89,14 @@ class User implements UserInterface
         return $this;
     }
 
-    /**
-     * A visual identifier that represents this user.
-     *
-     * @see UserInterface
-     */
-    public function getUsername(): string
+    public function getUserIdentifier(): string
     {
         return (string) $this->email;
     }
 
-    /**
-     * @see UserInterface
-     */
     public function getRoles(): array
     {
         $roles = $this->roles;
-        // guarantee every user at least has ROLE_USER
         $roles[] = 'ROLE_USER';
 
         return array_unique($roles);
@@ -121,12 +109,9 @@ class User implements UserInterface
         return $this;
     }
 
-    /**
-     * @see UserInterface
-     */
-    public function getPassword(): string
+    public function getPassword(): ?string
     {
-        return (string) $this->password;
+        return $this->password;
     }
 
     public function setPassword(string $password): self
@@ -136,21 +121,9 @@ class User implements UserInterface
         return $this;
     }
 
-    /**
-     * @see UserInterface
-     */
-    public function getSalt()
+    public function eraseCredentials(): void
     {
-        // not needed when using the "bcrypt" algorithm in security.yaml
-    }
-
-    /**
-     * @see UserInterface
-     */
-    public function eraseCredentials()
-    {
-        // If you store any temporary, sensitive data on the user, clear it here
-        // $this->plainPassword = null;
+        // Clear temporary sensitive data here if necessary.
     }
 
     public function getFirstName(): ?string
@@ -178,7 +151,7 @@ class User implements UserInterface
     }
 
     /**
-     * @return Collection|Customer[]
+     * @return Collection<int, Customer>
      */
     public function getCustomers(): Collection
     {
@@ -188,7 +161,7 @@ class User implements UserInterface
     public function addCustomer(Customer $customer): self
     {
         if (!$this->customers->contains($customer)) {
-            $this->customers[] = $customer;
+            $this->customers->add($customer);
             $customer->setUser($this);
         }
 
@@ -198,7 +171,6 @@ class User implements UserInterface
     public function removeCustomer(Customer $customer): self
     {
         if ($this->customers->removeElement($customer)) {
-            // set the owning side to null (unless already changed)
             if ($customer->getUser() === $this) {
                 $customer->setUser(null);
             }

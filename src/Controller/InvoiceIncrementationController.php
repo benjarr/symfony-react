@@ -1,27 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Controller;
 
 use App\Entity\Invoice;
 use Doctrine\ORM\EntityManagerInterface;
 
-class InvoiceIncrementationController
+final class InvoiceIncrementationController
 {
-    /**
-     * @var EntityManagerInterface $em
-     */
-    private $em;
-
-    public function __construct(EntityManagerInterface $em)
-    {
-        $this->em = $em;
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+    ) {
     }
 
-    public function __invoke(Invoice $data)
+    public function __invoke(Invoice $data): Invoice
     {
-        $data->setChrono($data->getChrono() + 1);
+        $data->setChrono(($data->getChrono() ?? 0) + 1);
 
-        $this->em->flush();
+        $this->entityManager->flush();
 
         return $data;
     }
