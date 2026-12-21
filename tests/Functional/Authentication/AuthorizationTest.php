@@ -138,6 +138,57 @@ final class AuthorizationTest extends WebTestCase
         return $responseData['token'];
     }
 
+    public function testUserCannotGrantItselfAdminRole(): void
+    {
+        $token = $this->authenticate();
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = static::getContainer()->get(
+            EntityManagerInterface::class
+        );
+
+        $user = $entityManager->getRepository(User::class)->findOneBy([
+            'email' => $this->registeredEmail,
+        ]);
+
+        self::assertNotNull($user);
+
+        $userId = $user->getId();
+
+        $this->client->request(
+            'PATCH',
+            sprintf('/api/users/%s', $userId),
+            server: [
+                'CONTENT_TYPE' => 'application/merge-patch+json',
+                'HTTP_ACCEPT' => 'application/ld+json',
+                'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token),
+            ],
+            content: json_encode([
+                'roles' => ['ROLE_ADMIN'],
+            ], JSON_THROW_ON_ERROR),
+        );
+
+        $statusCode = $this->client->getResponse()->getStatusCode();
+
+        self::assertContains(
+            $statusCode,
+            [200, 204, 400, 403, 422],
+            'Unexpected response when attempting to modify user roles.'
+        );
+
+        $entityManager->clear();
+
+        $updatedUser = $entityManager->getRepository(User::class)->find($userId);
+
+        self::assertNotNull($updatedUser);
+
+        self::assertNotContains(
+            'ROLE_ADMIN',
+            $updatedUser->getRoles(),
+            'An authenticated user must never be able to grant itself ROLE_ADMIN.'
+        );
+    }
+
     protected function tearDown(): void
     {
         if ($this->registeredEmail !== null && static::$kernel !== null) {
