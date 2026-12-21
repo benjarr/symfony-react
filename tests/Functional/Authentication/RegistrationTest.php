@@ -159,6 +159,58 @@ final class RegistrationTest extends WebTestCase
         self::assertNotEmpty($responseData['violations']);
     }
 
+    public function testUserCannotRegisterWithAdminRole(): void
+    {
+        $client = static::createClient();
+
+        $this->registeredEmail = sprintf(
+            'security-%s@example.com',
+            bin2hex(random_bytes(6))
+        );
+
+        $client->request(
+            'POST',
+            '/api/users',
+            server: [
+                'CONTENT_TYPE' => 'application/ld+json',
+                'HTTP_ACCEPT' => 'application/ld+json',
+            ],
+            content: json_encode([
+                'email' => $this->registeredEmail,
+                'firstName' => 'Jean',
+                'lastName' => 'Dupont',
+                'password' => 'SecurePassword123!',
+                'roles' => ['ROLE_ADMIN'],
+            ], JSON_THROW_ON_ERROR),
+        );
+
+        $statusCode = $client->getResponse()->getStatusCode();
+
+        self::assertContains(
+            $statusCode,
+            [201, 400, 403, 422]
+        );
+
+        if ($statusCode === 201) {
+            /** @var EntityManagerInterface $entityManager */
+            $entityManager = static::getContainer()->get(
+                EntityManagerInterface::class
+            );
+
+            $user = $entityManager->getRepository(User::class)->findOneBy([
+                'email' => $this->registeredEmail,
+            ]);
+
+            self::assertNotNull($user);
+
+            self::assertNotContains(
+                'ROLE_ADMIN',
+                $user->getRoles(),
+                'A public registration must never grant ROLE_ADMIN.'
+            );
+        }
+    }
+
     protected function tearDown(): void
     {
         if ($this->registeredEmail !== null && static::$kernel !== null) {

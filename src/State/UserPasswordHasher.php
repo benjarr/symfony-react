@@ -24,10 +24,11 @@ final class UserPasswordHasher implements ProcessorInterface
         array $context = [],
     ): mixed {
         if (!$data instanceof User) {
-            throw new \InvalidArgumentException(
-                'Expected an instance of User.'
-            );
+            throw new \InvalidArgumentException('Expected an instance of User.');
         }
+
+        // Les rôles ne sont jamais définis par une inscription publique.
+        $data->setRoles([]);
 
         $data->setPassword(
             $this->passwordHasher->hashPassword(
