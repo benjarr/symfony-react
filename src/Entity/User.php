@@ -28,9 +28,14 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiResource(
     operations: [
         new GetCollection(),
-        new Post(processor: UserPasswordHasher::class),
+        new Post(
+            processor: UserPasswordHasher::class,
+            denormalizationContext: ['groups' => ['user_registration']]
+        ),
         new Get(),
-        new Patch(),
+        new Patch(
+            denormalizationContext: ['groups' => ['user_update']]
+        ),
         new Delete(),
     ],
     normalizationContext: ['groups' => ['users_read']]
@@ -44,7 +49,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?int $id = null;
 
     #[ORM\Column(length: 180, unique: true)]
-    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Groups([
+        'customers_read',
+        'invoices_read',
+        'invoices_subresource',
+        'users_read',
+        'user_registration',
+        'user_update',
+    ])]
     #[Assert\NotBlank(message: "L'email doit être renseigné !")]
     #[Assert\Email(message: "L'adresse email doit avoir un format valide !")]
     private ?string $email = null;
@@ -54,11 +66,19 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private array $roles = [];
 
     #[ORM\Column(length: 255)]
+    #[Groups(['user_registration'])]
     #[Assert\NotBlank(message: 'Le mot de passe est obligatoire')]
     private ?string $password = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Groups([
+        'customers_read',
+        'invoices_read',
+        'invoices_subresource',
+        'users_read',
+        'user_registration',
+        'user_update',
+    ])]
     #[Assert\NotBlank(message: 'Le prénom est obligatoire')]
     #[Assert\Length(
         min: 3,
@@ -69,7 +89,14 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $firstName = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['customers_read', 'invoices_read', 'invoices_subresource', 'users_read'])]
+    #[Groups([
+        'customers_read',
+        'invoices_read',
+        'invoices_subresource',
+        'users_read',
+        'user_registration',
+        'user_update',
+    ])]
     #[Assert\NotBlank(message: 'Le nom de famille est obligatoire')]
     #[Assert\Length(
         min: 3,

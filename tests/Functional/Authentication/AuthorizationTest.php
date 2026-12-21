@@ -6,6 +6,7 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AuthorizationTest extends WebTestCase
 {
@@ -186,6 +187,67 @@ final class AuthorizationTest extends WebTestCase
             'ROLE_ADMIN',
             $updatedUser->getRoles(),
             'An authenticated user must never be able to grant itself ROLE_ADMIN.'
+        );
+    }
+
+    public function testUserPasswordCannotBeUpdatedThroughProfilePatch(): void
+    {
+        $token = $this->authenticate();
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = static::getContainer()->get(
+            EntityManagerInterface::class
+        );
+
+        $user = $entityManager->getRepository(User::class)->findOneBy([
+            'email' => $this->registeredEmail,
+        ]);
+
+        self::assertNotNull($user);
+
+        $userId = $user->getId();
+        $originalPasswordHash = $user->getPassword();
+
+        $newPassword = 'NewSecurePassword456!';
+
+        $this->client->request(
+            'PATCH',
+            sprintf('/api/users/%s', $userId),
+            server: [
+                'CONTENT_TYPE' => 'application/merge-patch+json',
+                'HTTP_ACCEPT' => 'application/ld+json',
+                'HTTP_AUTHORIZATION' => sprintf('Bearer %s', $token),
+            ],
+            content: json_encode([
+                'password' => $newPassword,
+            ], JSON_THROW_ON_ERROR),
+        );
+
+        $entityManager->clear();
+
+        $updatedUser = $entityManager->getRepository(User::class)->find($userId);
+
+        self::assertNotNull($updatedUser);
+
+        self::assertSame(
+            $originalPasswordHash,
+            $updatedUser->getPassword(),
+            'The profile PATCH must not modify the password.'
+        );
+
+        /** @var UserPasswordHasherInterface $passwordHasher */
+        $passwordHasher = static::getContainer()->get(
+            UserPasswordHasherInterface::class
+        );
+
+        self::assertTrue(
+            $passwordHasher->isPasswordValid($updatedUser, self::PASSWORD),
+            'The original password must remain valid.'
+        );
+
+        self::assertFalse(
+            $passwordHasher->isPasswordValid($updatedUser, $newPassword),
+            'The new password must not become valid through profile PATCH.'
         );
     }
 
