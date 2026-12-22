@@ -27,16 +27,20 @@ use Symfony\Component\Validator\Constraints as Assert;
 )]
 #[ApiResource(
     operations: [
-        new GetCollection(),
         new Post(
             processor: UserPasswordHasher::class,
             denormalizationContext: ['groups' => ['user_registration']]
         ),
-        new Get(),
+        new Get(
+            security: 'object == user'
+        ),
         new Patch(
+            security: 'object == user',
             denormalizationContext: ['groups' => ['user_update']]
         ),
-        new Delete(),
+        new Delete(
+            security: 'object == user'
+        ),
     ],
     normalizationContext: ['groups' => ['users_read']]
 )]

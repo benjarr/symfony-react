@@ -16,22 +16,28 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
+use App\Security\Ownership\OwnedResourceInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: CustomerRepository::class)]
 #[ApiResource(
     operations: [
         new GetCollection(),
-        new Post(),
+        new Post(
+            processor: \App\State\CustomerOwnerProcessor::class
+        ),
         new Get(),
-        new Put(),
+        new Put(
+            processor: \App\State\CustomerOwnerProcessor::class
+        ),
         new Delete(),
     ],
-    normalizationContext: ['groups' => ['customers_read']]
+    normalizationContext: ['groups' => ['customers_read']],
+    denormalizationContext: ['groups' => ['customer_write']]
 )]
 #[ApiFilter(SearchFilter::class)]
 #[ApiFilter(OrderFilter::class)]
-class Customer
+class Customer implements OwnedResourceInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -40,7 +46,7 @@ class Customer
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['customers_read', 'invoices_read'])]
+    #[Groups(['customers_read', 'invoices_read', 'customer_write'])]
     #[Assert\NotBlank(message: 'Le prénom du customer est obligatoire')]
     #[Assert\Length(
         min: 3,
@@ -49,7 +55,7 @@ class Customer
     private ?string $firstName = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['customers_read', 'invoices_read'])]
+    #[Groups(['customers_read', 'invoices_read', 'customer_write'])]
     #[Assert\NotBlank(message: 'Le nom de famille du customer est obligatoire')]
     #[Assert\Length(
         min: 3,
@@ -58,13 +64,13 @@ class Customer
     private ?string $lastName = null;
 
     #[ORM\Column(length: 255)]
-    #[Groups(['customers_read', 'invoices_read'])]
+    #[Groups(['customers_read', 'invoices_read', 'customer_write'])]
     #[Assert\NotBlank(message: "L'adresse email du customer est obligatoire")]
     #[Assert\Email(message: "Le format de l'adresse email doit être valide")]
     private ?string $email = null;
 
     #[ORM\Column(length: 255, nullable: true)]
-    #[Groups(['customers_read', 'invoices_read'])]
+    #[Groups(['customers_read', 'invoices_read', 'customer_write'])]
     private ?string $company = null;
 
     #[ORM\OneToMany(targetEntity: Invoice::class, mappedBy: 'customer')]
@@ -72,8 +78,6 @@ class Customer
     private Collection $invoices;
 
     #[ORM\ManyToOne(targetEntity: User::class, inversedBy: 'customers')]
-    #[Groups(['customers_read'])]
-    #[Assert\NotBlank(message: "L'utilisateur est obligatoire")]
     private ?User $user = null;
 
     public function __construct()
@@ -173,6 +177,11 @@ class Customer
         $this->user = $user;
 
         return $this;
+    }
+
+    public function getOwner(): ?User
+    {
+        return $this->getUser();
     }
 
     #[Groups(['customers_read'])]

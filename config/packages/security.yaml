@@ -41,10 +41,16 @@ security:
             provider: app_user_provider
 
     access_control:
+        # Authentification JWT
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
-        - { path: ^/api/users$, roles: PUBLIC_ACCESS, methods: [POST] }
+
+        # Inscription publique
+        - { path: ^/api/users(?:\.[^/]+)?$, roles: PUBLIC_ACCESS, methods: [POST] }
+
+        # Ressources protégées
         - { path: ^/api/customers, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/invoices, roles: IS_AUTHENTICATED_FULLY }
         - { path: ^/api/users, roles: IS_AUTHENTICATED_FULLY }
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+
+        # Toutes les autres routes API, y compris /api et /api/docs
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }

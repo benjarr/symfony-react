@@ -10,12 +10,13 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Put;
 use ApiPlatform\Metadata\Delete;
 use ApiPlatform\Metadata\Post;
+use ApiPlatform\Metadata\Link;
 use App\Controller\InvoiceIncrementationController;
 use App\Repository\InvoiceRepository;
+use App\Security\Ownership\OwnedResourceInterface;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
-use ApiPlatform\Metadata\Link;
 
 #[ORM\Entity(repositoryClass: InvoiceRepository::class)]
 #[ApiResource(
@@ -58,7 +59,7 @@ use ApiPlatform\Metadata\Link;
     OrderFilter::class,
     properties: ['amount', 'sentAt']
 )]
-class Invoice
+class Invoice implements OwnedResourceInterface
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -164,8 +165,7 @@ class Invoice
         return $this;
     }
 
-    #[Groups(['invoices_read', 'invoices_subresource'])]
-    public function getUser(): ?User
+    public function getOwner(): ?User
     {
         return $this->customer?->getUser();
     }
